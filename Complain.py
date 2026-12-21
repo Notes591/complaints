@@ -46,9 +46,24 @@ NOTIF_ICON = {"إضافة شكوى جديدة": "➕", "حفظ شكوى": "💾"
 
 
 # ====== الاتصال بـ Neon ======
+def _neon_secrets():
+    try:
+        s = st.secrets["neon"]
+        for k in ("host", "dbname", "user", "password"):
+            if not str(s.get(k, "")).strip():
+                raise KeyError(k)
+        return s
+    except Exception:  # noqa: BLE001
+        st.error("⚠️ بيانات قاعدة الشكاوى (Neon) مش متظبطة.\n\n"
+                 "من Streamlit Cloud: ⋮ ← Settings ← Secrets، والصق:\n\n"
+                 "[neon]\nhost = \"ep-....eu-central-1.aws.neon.tech\"\nport = 5432\ndbname = \"lamasat_complaints\"\n"
+                 "user = \"neondb_owner\"\npassword = \"...\"\n\nوبعدين Save.")
+        st.stop()
+
+
 @st.cache_resource
 def _conn():
-    s = st.secrets["neon"]
+    s = _neon_secrets()
     c = psycopg2.connect(host=s["host"], port=int(s.get("port", 5432)), dbname=s["dbname"], user=s["user"],
                          password=s["password"], sslmode="require", connect_timeout=15)
     c.autocommit = True
