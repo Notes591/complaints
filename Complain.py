@@ -64,8 +64,17 @@ def _neon_secrets():
 @st.cache_resource
 def _conn():
     s = _neon_secrets()
-    c = psycopg2.connect(host=s["host"], port=int(s.get("port", 5432)), dbname=s["dbname"], user=s["user"],
-                         password=s["password"], sslmode="require", connect_timeout=15)
+    try:
+        c = psycopg2.connect(host=str(s["host"]).strip(), port=int(s.get("port", 5432)), dbname=str(s["dbname"]).strip(),
+                             user=str(s["user"]).strip(), password=str(s["password"]), sslmode="require", connect_timeout=15)
+    except psycopg2.OperationalError as e:
+        m = str(e)
+        why = ("❌ الباسورد أو اليوزر غلط" if "password authentication" in m else
+               "❌ الـ host غلط (لسه فيه .... أو ناقص حرف؟)" if ("translate host" in m or "Name or service" in m) else
+               "❌ القاعدة مش موجودة — اتأكد إن dbname = lamasat_complaints" if "does not exist" in m else
+               "❌ مفيش رد من Neon (جرّب تاني بعد دقيقة)" if "timeout" in m.lower() else "❌ مقدرتش أوصل لـ Neon")
+        st.error(why + "\n\nالتفاصيل: " + m.split("\n")[0][:200])
+        st.stop()
     c.autocommit = True
     with c.cursor() as cur:
         for q in COMP_TABLES:
